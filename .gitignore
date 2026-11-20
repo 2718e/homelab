@@ -1,0 +1,4 @@
+mountavm.yaml
+scripts/.venv/
+.venv-agent-container/
+__pycache__/

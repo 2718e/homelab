@@ -1,0 +1,49 @@
+# Generic Lima VM definition for the agent harnesses.
+# Host-specific mounts live in mountavm.yaml; see mountavm.example.yaml.
+# Host prerequisite: the Rust virtiofsd (Debian: sudo apt install virtiofsd).
+# If virtiofsd is unavailable, change mountType to 9p.
+
+base:
+  - template:_images/debian-13
+
+vmType: qemu
+cpus: 4
+memory: 8GiB
+disk: 60GiB
+
+# Rootless Docker manages its own containerd in the guest.
+containerd:
+  user: false
+  system: false
+
+# Created automatically by `just setup`; it survives VM deletion.
+# Lima adds "lima-" to the ext4 label, which has a 16-byte limit. The disk
+# name must be at most 11 ASCII bytes to avoid reformatting on older Lima.
+additionalDisks:
+  - name: agvm-p
+    format: true
+    fsType: ext4
+
+mountType: virtiofs
+mountInotify: true
+
+# The host-side launcher supplies AgentConfig from this checkout's location.
+mounts:
+  - location: "{{.Param.AgentConfig}}"
+    mountPoint: /opt/agent-config
+    writable: false
+
+portForwards:
+  # Lima otherwise forwards guest loopback ports to host loopback by default.
+  - guestPort: 5432
+    ignore: true
+  # Codex browser-login callback (host browser -> guest Codex).
+  - guestPort: 1455
+    hostPort: 1455
+    hostIP: 127.0.0.1
+
+provision:
+  - mode: system
+    file: ./provision/system.sh
+  - mode: user
+    file: ./provision/user.sh

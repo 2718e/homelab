@@ -1,0 +1,21 @@
+# Copy to mountavm.yaml and replace /home/USER with the real host paths.
+# The required agent-config mount is supplied automatically.
+# Do not make mount locations or mount points overlap.
+# To let the agent work on the harness itself, mount a separate host clone of
+# the harness repository here; do not mount the active harness checkout.
+
+base:
+  - ./agentvm.yaml
+
+mounts:
+  - location: "/home/USER/dev/property-search"
+    mountPoint: "/projects/property-search"
+    writable: true
+
+  - location: "/home/USER/dev/_new"
+    mountPoint: "/new-projects"
+    writable: true
+
+  - location: "/home/USER/dev/datasets"
+    mountPoint: "/datasets"
+    writable: false
