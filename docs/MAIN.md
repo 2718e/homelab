@@ -41,6 +41,14 @@ install the new global skill; `just sync-config` refreshes Codex configuration
 only. Recreation replaces the guest's primary disk and logins but retains the
 persistent disk. Restart Codex after changing installed skills.
 
+## Go development
+
+The guest installs Debian's `golang-go` package, providing the Go compiler,
+standard library, and tools. Its version follows the guest distribution. Run
+`go version` to check it. `go install` places commands in `~/go/bin` by
+default, which is on the login shell PATH; Go may download a newer toolchain
+when a module requires one.
+
 ## Shared database
 
 The VM provides a shared PostgreSQL server. See [shared_dev_db.md](shared_dev_db.md)

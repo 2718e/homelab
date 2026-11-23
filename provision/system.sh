@@ -32,7 +32,7 @@ PACKAGES=(
     ca-certificates
     curl
     git
-    golang-go
+    golang-go # Go compiler and standard library for guest development
     build-essential
     cmake
     pkg-config
@@ -278,7 +278,7 @@ done
 cat > /etc/profile.d/agent-env.sh <<'EOF'
 export PNPM_HOME="$HOME/.local/share/pnpm"
 export NPM_CONFIG_PREFIX="$HOME/.local"
-export PATH="$HOME/.local/bin:$PNPM_HOME:/opt/harness/node_modules/.bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/go/bin:$PNPM_HOME:/opt/harness/node_modules/.bin:$PATH"
 export UV_PROJECT_ENVIRONMENT=.venv-agent-container
 export UV_LINK_MODE=copy
 export GIT_TERMINAL_PROMPT=0
