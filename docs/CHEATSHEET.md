@@ -15,4 +15,6 @@ tmux new -A -s r
 tailscale up
 # start t3 code
 t3 serve --tailscale-serve
+# t3 second pairing for local browser
+t3 pair
 ```
