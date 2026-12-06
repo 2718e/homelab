@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run as root after installing the frozen harness dependencies into /opt/harness.
+set -euo pipefail
+export PLAYWRIGHT_BROWSERS_PATH=/opt/harness/browsers
+export PLAYWRIGHT_SKIP_BROWSER_GC=1
+export NO_UPDATE_NOTIFIER=1
+install -d -m 0755 "$PLAYWRIGHT_BROWSERS_PATH"
+/opt/harness/node_modules/.bin/playwright-cli install-browser chromium --with-deps
+# Users can execute the downloaded browsers, but only root updates this cache.
+chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
+install -m 0755 "$(dirname "$0")/agent-browser" /usr/local/bin/agent-browser
+# The wrapper also supplies defaults in non-login shells, without T3 or MCP.
+ln -sfn /usr/local/bin/agent-browser /usr/local/bin/playwright-cli

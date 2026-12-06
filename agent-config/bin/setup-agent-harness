@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run as root with Node and pnpm installed. Shared by provisioning and nested validation.
+set -euo pipefail
+config_root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+# Install the harness Node project. The package files come from the read-only
+# agent-config mount; /opt/harness stays root-owned so the agent cannot mutate
+# its own harness binaries.
+install -d -m 0755 /opt/harness
+install -m 0644 "$config_root"/harness/package.json /opt/harness/package.json
+install -m 0644 "$config_root"/harness/pnpm-lock.yaml /opt/harness/pnpm-lock.yaml
+install -m 0644 "$config_root"/harness/pnpm-workspace.yaml /opt/harness/pnpm-workspace.yaml
+(
+    cd /opt/harness
+    HOME=/root pnpm install --prod --frozen-lockfile --store-dir /tmp/pnpm-store
+)
+rm -rf /tmp/pnpm-store
+
+for tool in codex ast-grep sg tree-sitter; do
+    if [ -e "/opt/harness/node_modules/.bin/$tool" ]; then
+        ln -sfn "/opt/harness/node_modules/.bin/$tool" "/usr/local/bin/$tool"
+    fi
+done
+
+# Install Chromium and its Linux dependencies for the standalone agent CLI.
+bash "$config_root/bin/setup-agent-browser"
+

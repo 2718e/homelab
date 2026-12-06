@@ -2,3 +2,5 @@ mountavm.yaml
 scripts/.venv/
 .venv-agent-container/
 __pycache__/
+node_modules/
+.pnpm-store/

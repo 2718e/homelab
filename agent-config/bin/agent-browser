@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/harness/browsers}"
+export PLAYWRIGHT_MCP_BROWSER="${PLAYWRIGHT_MCP_BROWSER:-chromium}"
+export PLAYWRIGHT_MCP_SANDBOX="${PLAYWRIGHT_MCP_SANDBOX:-true}"
+export NO_UPDATE_NOTIFIER=1
+exec /opt/harness/node_modules/.bin/playwright-cli "$@"

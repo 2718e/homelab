@@ -249,24 +249,8 @@ rm -rf "/tmp/$UV_TARBALL" "/tmp/$UV_DIR"
 # provisioning may not set HOME; Go needs it for its module and build caches.
 HOME=/root GOBIN=/usr/local/bin go install github.com/owainlewis/skills@latest
 
-# Install the harness Node project. The package files come from the read-only
-# agent-config mount; /opt/harness stays root-owned so the agent cannot mutate
-# its own harness binaries.
-install -d -m 0755 /opt/harness
-install -m 0644 /opt/agent-config/harness/package.json /opt/harness/package.json
-install -m 0644 /opt/agent-config/harness/pnpm-lock.yaml /opt/harness/pnpm-lock.yaml
-install -m 0644 /opt/agent-config/harness/pnpm-workspace.yaml /opt/harness/pnpm-workspace.yaml
-(
-    cd /opt/harness
-    HOME=/root pnpm install --prod --frozen-lockfile --store-dir /tmp/pnpm-store
-)
-rm -rf /tmp/pnpm-store
-
-for tool in codex ast-grep sg tree-sitter; do
-    if [ -e "/opt/harness/node_modules/.bin/$tool" ]; then
-        ln -sfn "/opt/harness/node_modules/.bin/$tool" "/usr/local/bin/$tool"
-    fi
-done
+# Install pinned harness tools and the standalone Chromium browser capability.
+bash /opt/agent-config/bin/setup-agent-harness
 
 # Mount points. Do not chmod an existing mount:
 # /datasets may be read-only and /new-projects may already belong to the host.
@@ -278,7 +262,7 @@ done
 cat > /etc/profile.d/agent-env.sh <<'EOF'
 export PNPM_HOME="$HOME/.local/share/pnpm"
 export NPM_CONFIG_PREFIX="$HOME/.local"
-export PATH="$HOME/.local/bin:$HOME/go/bin:$PNPM_HOME:/opt/harness/node_modules/.bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/go/bin:$PNPM_HOME:/usr/local/bin:/opt/harness/node_modules/.bin:$PATH"
 export UV_PROJECT_ENVIRONMENT=.venv-agent-container
 export UV_LINK_MODE=copy
 export GIT_TERMINAL_PROMPT=0

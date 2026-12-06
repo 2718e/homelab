@@ -66,7 +66,7 @@ update-shared-dev-db:
 
 # Show the installed tools and the most recent cloud-init status.
 doctor:
-    limactl shell agentvm bash -lc 'id; for tool in skills just t3 codex ast-grep tree-sitter node pnpm uv go docker tmux tailscale; do printf "%s: " "$tool"; command -v "$tool" || true; done; printf "passwordless sudo: "; if sudo -n true; then echo available; else echo unavailable; fi; docker compose version; findmnt /mnt/lima-agvm-p; cloud-init status --long || true'
+    limactl shell agentvm bash -lc 'id; for tool in skills just t3 codex agent-browser playwright-cli ast-grep tree-sitter node pnpm uv go docker tmux tailscale; do printf "%s: " "$tool"; command -v "$tool" || true; done; printf "passwordless sudo: "; if sudo -n true; then echo available; else echo unavailable; fi; docker compose version; findmnt /mnt/lima-agvm-p; cloud-init status --long || true'
 
 snapshot:
     limactl snapshot create agentvm --tag baseline
@@ -78,3 +78,7 @@ test:
 # Run the slow nested KVM and Docker integration test in the agent VM.
 test-nested:
     limactl shell agentvm -- /usr/bin/sg kvm -c 'bash /opt/agent-config/bin/nested-vm-smoke'
+
+# Validate the standalone browser harness in a nested Debian 13 VM.
+test-browser:
+    limactl shell agentvm -- /usr/bin/sg kvm -c 'bash /opt/agent-config/bin/nested-browser-smoke'
