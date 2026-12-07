@@ -21,15 +21,13 @@ limactl stop nested-smoke-docker
 ```
 
 The outer guest's user needs access to `/dev/kvm`; a new login may be needed
-after provisioning changes group membership. `just test-nested` uses
+after setup changes group membership. `just test-nested` uses
 `/usr/bin/sg` to refresh the group for its own command (the plain `sg` name in
 this environment is ast-grep). Shut down inner VMs before stopping or
 recreating the outer VM: the outer `just stop` does not yet check for them.
 
-New outer VMs install QEMU, OVMF and pinned Lima during provisioning. Existing
-VMs do not automatically receive provisioning changes; recreate one to apply
-them, or install those prerequisites and add the guest user to the `kvm`
-group manually. Recreating the outer VM replaces its primary disk and logins.
+`just setup` installs QEMU, OVMF and pinned Lima on new or existing outer VMs
+and adds the guest user to the `kvm` group.
 
 The earlier `~/.lima-nested-experiment` and its `nested-smoke` instance are a
 separate manual experiment; this test does not modify them.

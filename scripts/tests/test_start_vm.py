@@ -10,6 +10,9 @@ from unittest.mock import patch
 from vm_tools import start_vm
 
 
+GUEST_SETUP = ['limactl', 'shell', 'agentvm', '--', 'bash', '/opt/agent-config/bin/setup-agent-vm']
+
+
 class SetupTests(unittest.TestCase):
     def test_disk_json_formats(self):
         for text in ('[{"name":"agvm-p"}]', '{"name":"other"}\n{"name":"agvm-p"}\n'):
@@ -45,13 +48,25 @@ class SetupTests(unittest.TestCase):
         calls = self.run_setup()
         self.assertIn(['limactl', 'disk', 'create', 'agvm-p', '--size', '20GiB'], calls)
         self.assertTrue(any('--name=agentvm' in c and '--timeout=30m' in c for c in calls))
+        self.assertEqual(calls[-1], GUEST_SETUP)
         self.assertRegex(Path(calls[0][2]).stem, r'^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$')
 
     def test_rerun_reuses_disk_and_instance(self):
         calls = self.run_setup(existing=True, disk=True)
         self.assertIn(['limactl', 'start', '--tty=false', '--timeout=30m', 'agentvm'], calls)
-        self.assertTrue(any(c[1] == 'shell' for c in calls))
+        self.assertEqual(calls[-1], GUEST_SETUP)
         self.assertFalse(any(c[1:3] in (['disk', 'create'], ['delete', '--force']) for c in calls))
+
+    def test_provision_only_skips_guest_setup(self):
+        calls = self.run_setup('provision')
+        self.assertEqual(calls[-1][1], 'start')
+        self.assertNotIn(GUEST_SETUP, calls)
+
+    def test_recreate_runs_guest_setup_after_boot(self):
+        calls = self.run_setup('recreate', existing=True, disk=True)
+        self.assertEqual(calls[-3], ['limactl', 'delete', '--force', 'agentvm'])
+        self.assertIn('--name=agentvm', calls[-2])
+        self.assertEqual(calls[-1], GUEST_SETUP)
 
     def test_missing_disk_prevents_destructive_recreation(self):
         calls = self.run_setup('recreate', existing=True)

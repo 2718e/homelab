@@ -8,12 +8,16 @@ default:
 create-persistent-disk size="20GiB":
     limactl disk create agvm-p --size {{size}}
 
-# Create or start the VM, initializing the persistent shared database.
+# Create or start the VM and run all guest setup steps.
 setup:
     uv run --locked --directory scripts python -m vm_tools.start_vm setup ../mountavm.yaml
 
 # Backwards-compatible name for the complete setup.
 create: setup
+
+# Create or start the VM with only the Lima bootstrap.
+provision:
+    uv run --locked --directory scripts python -m vm_tools.start_vm provision ../mountavm.yaml
 
 start:
     uv run --locked --directory scripts python -m vm_tools.start_vm check-disk
@@ -27,7 +31,7 @@ restart:
     -limactl stop agentvm
     limactl start --timeout=30m agentvm
 
-# Delete and recreate the VM. Guest state and auth are lost; the separately
+# Delete, recreate, and set up the VM. Guest state and auth are lost; the separately
 # created agvm-p disk is retained. Ensure it exists before deleting the VM.
 recreate:
     uv run --locked --directory scripts python -m vm_tools.start_vm recreate ../mountavm.yaml

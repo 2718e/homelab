@@ -45,5 +45,3 @@ portForwards:
 provision:
   - mode: system
     file: ./provision/system.sh
-  - mode: user
-    file: ./provision/user.sh

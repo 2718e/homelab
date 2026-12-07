@@ -6,40 +6,46 @@ With Lima, uv, just, and virtiofsd installed on the host, run from this director
 just setup
 ```
 
-This creates the persistent 20 GiB `agvm-p` disk if missing, creates or starts
-`agentvm`, generates private database credentials once, and waits for PostgreSQL
-to become healthy. `just create` is an alias. Rerunning preserves the disk,
-credentials, and databases; it refreshes the database runtime files and restarts
-the database service, briefly interrupting connections.
+This creates the persistent 20 GiB `agvm-p` disk if missing, boots `agentvm`,
+then runs guest setup and waits for PostgreSQL to become healthy. `just create`
+is an alias. The first setup can take a while as it downloads packages and
+builds the database image. The launcher reports when the VM is ready and guest
+setup begins. If guest setup fails, rerun `just setup` on the same VM.
+
+Use `just provision` to create or boot the VM with only the Lima bootstrap.
+Once booted, `just setup` applies the current guest setup scripts from the
+mounted checkout. From a guest shell, the equivalent setup command is
+`bash /opt/agent-config/bin/setup-agent-vm`. Setup installs missing packages,
+applies changed pinned versions or harness configuration, and leaves a healthy
+database running. Use `just update-shared-dev-db` to fetch and apply database
+source updates explicitly.
 
 No `mountavm.yaml` is needed for the base VM and database. To add project mounts,
 copy `mountavm.example.yaml` to `mountavm.yaml` and edit the paths before setup.
-The guest fetches the public shared-dev-db GitHub repository during setup. The launcher supplies
+The guest fetches the public shared-dev-db repository when the database needs
+initialization or the local image is missing. The launcher supplies
 `/opt/agent-config` from this harness checkout. Keep the harness checkout
 available while the VM runs, since its config mount is live. Do not mount the
 active harness checkout as a writable project; use a separate clone instead.
 Conflicting and overlapping mounts are rejected.
 
-VM startup waits up to 30 minutes for provisioning. If it times out, inspect
-the existing VM before recreating it: `limactl list agentvm`, then, if it is
-running, `limactl shell agentvm -- cloud-init status --long` and
-`limactl shell agentvm -- sudo tail -100 /var/log/cloud-init-output.log`.
-A startup timeout alone does not show whether provisioning succeeded.
+Lima waits up to 30 minutes for the VM to boot. Guest setup runs after this
+wait. If boot times out, check `limactl list agentvm` before recreating the VM.
+If it is running, inspect `limactl shell agentvm -- cloud-init status --long`
+and `limactl shell agentvm -- sudo tail -100 /var/log/cloud-init-output.log`.
 
 ## Harness configuration and skills
 
-Provisioning installs the [skills CLI](https://github.com/owainlewis/skills)
-and uses it to install only `opinionated-setup` globally into `~/.agents/skills`
-for Codex, from the public [2718e/skills repository](https://github.com/2718e/skills).
-The installer needs network access during VM creation. Other skills can be
+Guest setup installs the [skills CLI](https://github.com/owainlewis/skills)
+and fills in the global `opinionated-setup` skill in `~/.agents/skills` when
+missing. It downloads the skill from the public
+[2718e/skills repository](https://github.com/2718e/skills). Other skills can be
 installed per project with the `skills` command.
 
-A local skills checkout is not required for provisioning. To edit it from the
-VM, add it as a writable project mount in `mountavm.yaml`. For an existing VM,
-stop it and run `just update-mounts` to apply mount changes. Recreate the VM to
-install the new global skill; `just sync-config` refreshes Codex configuration
-only. Recreation replaces the guest's primary disk and logins but retains the
-persistent disk. Restart Codex after changing installed skills.
+To edit the skills repository from the VM, add a local checkout as a writable
+project mount in `mountavm.yaml`. For an existing VM, stop it and run
+`just update-mounts` to apply mount changes. Use `just sync-config` to refresh
+Codex configuration on its own. Restart Codex after changing installed skills.
 
 ## Go development
 
@@ -120,10 +126,16 @@ The persistent disk stores:
 For database updates and migration safeguards, see
 [shared_dev_db.md](shared_dev_db.md).
 
-An older VM needs `just recreate` to receive provisioning and service changes;
-setup does not rewrite a saved instance's disk or provisioning definition.
-`just update-mounts` updates shared directory mounts in a stopped VM, then
-`just start` uses them. An identical legacy required mount is accepted.
+Use `just setup` to apply package, tool, and service changes to an existing VM.
+Changes to the Lima definition, such as boot provisioning, apply when creating
+a new instance. Use `just update-mounts` for shared directory mount changes in
+a stopped VM, then `just start` to use them.
+
+To add a guest capability, wire its setup into
+`agent-config/bin/setup-agent-vm` or `agent-config/bin/setup-system` for root
+operations. Check for the desired state before downloading packages, replacing
+files, or restarting a service. Keep `provision/system.sh` limited to the
+bootstrap that lets the guest user run setup with sudo.
 
 ## Runtime and troubleshooting
 

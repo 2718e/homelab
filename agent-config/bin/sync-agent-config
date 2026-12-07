@@ -1,7 +1,12 @@
 #!/bin/bash
-# Refresh guest configuration; skill installation happens at VM creation.
+# Refresh managed Codex configuration.
 set -euo pipefail
 config_root=$(cd -- "$(dirname -- "$0")/.." && pwd)
 mkdir -p "$HOME/.codex"
-install -m 0644 "$config_root/codex/config.toml" "$HOME/.codex/config.toml"
-ln -sfnT "$config_root/AGENTS.md" "$HOME/.codex/AGENTS.md"
+if ! cmp -s "$config_root/codex/config.toml" "$HOME/.codex/config.toml" ||
+    [[ $(stat -c '%a' "$HOME/.codex/config.toml") != 644 ]]; then
+    install -m 0644 "$config_root/codex/config.toml" "$HOME/.codex/config.toml"
+fi
+if [[ $(readlink "$HOME/.codex/AGENTS.md") != "$config_root/AGENTS.md" ]]; then
+    ln -sfnT "$config_root/AGENTS.md" "$HOME/.codex/AGENTS.md"
+fi
