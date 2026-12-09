@@ -6,7 +6,7 @@
   },
   "dependencies": {
     "@ast-grep/cli": "0.51.0",
-    "@openai/codex": "0.165.0",
+    "@openai/codex": "0.174.0",
     "@playwright/cli": "0.1.25",
     "tree-sitter-cli": "0.27.1"
   }
