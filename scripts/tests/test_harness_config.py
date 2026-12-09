@@ -38,9 +38,8 @@ class HarnessConfigTests(unittest.TestCase):
         custom = self.home / '.agents' / 'skills' / 'custom' / 'SKILL.md'
         custom.parent.mkdir(parents=True)
         custom.write_text('user skill\n')
-        for _ in range(2):
-            result = self.sync()
-            self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.sync()
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(custom.read_text(), 'user skill\n')
         self.assertFalse((custom.parent.parent / 'example').exists())
         guidance = self.home / '.codex' / 'AGENTS.md'
@@ -48,6 +47,20 @@ class HarnessConfigTests(unittest.TestCase):
         self.assertEqual(guidance.read_text(), 'VM guidance\n')
         self.assertEqual((self.home / '.codex' / 'config.toml').read_text(),
                          (self.source / 'codex' / 'config.toml').read_text())
+
+
+    def test_sync_leaves_correct_config_and_symlink_in_place(self):
+        first = self.sync()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        config = self.home / '.codex' / 'config.toml'
+        guidance = self.home / '.codex' / 'AGENTS.md'
+        config_modified = config.stat().st_mtime_ns
+        guidance_modified = guidance.lstat().st_mtime_ns
+
+        second = self.sync()
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(config.stat().st_mtime_ns, config_modified)
+        self.assertEqual(guidance.lstat().st_mtime_ns, guidance_modified)
 
 
 @unittest.skipUnless(shutil.which('just'), 'just is required')

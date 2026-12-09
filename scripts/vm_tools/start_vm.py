@@ -42,13 +42,20 @@ def ensure_disk(*, required=False):
     subprocess.run(["limactl", "disk", "create", "agvm-p", "--size", "20GiB"], check=True)
 
 
-def configure_database():
-    subprocess.run(["limactl", "shell", "agentvm", "bash", "/opt/agent-config/bin/setup-shared-dev-db"], check=True)
+def setup_guest():
+    print("agentvm is booted. Running guest setup.", flush=True)
+    try:
+        subprocess.run(
+            ["limactl", "shell", "agentvm", "--", "bash", "/opt/agent-config/bin/setup-agent-vm"],
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        fail(f"guest setup failed ({error}). Run 'just setup' again to retry on the existing VM.")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=("setup", "create", "recreate", "check-disk"))
+    parser.add_argument("action", choices=("setup", "create", "provision", "recreate", "check-disk"))
     parser.add_argument("source", type=Path, nargs="?")
     args = parser.parse_args()
     if args.action == "check-disk":
@@ -58,7 +65,7 @@ def main():
             fail(f"could not check persistent disk: {error}")
         return
     if args.source is None:
-        parser.error("source is required for setup, create and recreate")
+        parser.error("source is required for setup, create, provision and recreate")
     source = args.source.resolve()
     data, _, mounts, config_dir = desired_configuration(source)
     params = data.setdefault("param", {})
@@ -82,16 +89,18 @@ def main():
         ensure_disk(required=existing)
         if existing and args.action != "recreate":
             subprocess.run(["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "agentvm"], check=True)
-            configure_database()
-            return
-        if existing and args.action == "recreate":
-            subprocess.run(["limactl", "delete", "--force", "agentvm"], check=True)
-        subprocess.run(["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "--name=agentvm", temp_path], check=True)
+        else:
+            if existing:
+                subprocess.run(["limactl", "delete", "--force", "agentvm"], check=True)
+            subprocess.run(["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "--name=agentvm", temp_path], check=True)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         fail(f"could not {args.action} agentvm: {error}")
     finally:
         if temp_path:
             os.unlink(temp_path)
+
+    if args.action != "provision":
+        setup_guest()
 
 
 if __name__ == "__main__":

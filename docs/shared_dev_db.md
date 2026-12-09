@@ -39,7 +39,8 @@ SHARED_DEV_DB_BRANCH=main bash /opt/agent-config/bin/setup-shared-dev-db
 
 Alternatively, `SHARED_DEV_DB_SOURCE=/path/to/checkout bash
 /opt/agent-config/bin/setup-shared-dev-db` uses a checkout visible in the guest.
-`just setup` also refreshes the runtime. Normal boots use the persistent snapshot
+`just setup` initializes a missing database runtime or builds a missing local image.
+Use `just update-shared-dev-db` to refresh the snapshot. Normal boots use the persistent snapshot
 and do not need network access.
 
 Existing credentials are preserved. Settings pointing at the older `postgres/`

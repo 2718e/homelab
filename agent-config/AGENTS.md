@@ -12,13 +12,13 @@ You are running inside a Lima VM, not on the host. The host filesystem is visibl
 ## Privileges
 
 - The guest user has passwordless sudo for system administration. Use it when needed; changes to the guest root disk are lost on recreation.
-- Add generally useful system packages to VM provisioning when they should survive recreation.
+- Add generally useful system packages to the harness guest setup when they should survive recreation.
 - User-local installs are fine: uv, pnpm/npm with the user prefix, rustup, project dependencies.
 
 ## Containers
 
 - Use rootless Docker and Docker Compose: docker run, docker build, docker compose.
-- The Docker daemon runs as the VM user by default; the system Docker socket is disabled by provisioning.
+- The Docker daemon runs as the VM user by default; the system Docker socket is disabled by guest setup.
 
 ## Shared development database
 
