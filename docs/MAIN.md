@@ -127,6 +127,14 @@ For database updates and migration safeguards, see
 [shared_dev_db.md](shared_dev_db.md).
 
 Use `just setup` to apply package, tool, and service changes to an existing VM.
+After editing package pins, run `just update-packages` on the host to refresh
+the harness pnpm lockfile and run setup. Review and commit both manifest and
+lockfile changes. Codex and its platform binaries are exempt from pnpm's
+minimum release age; other packages retain the configured or default policy.
+T3 is installed using npm from the version in `agent-config/versions.env`, so
+the pnpm policy does not apply to it. Restart running T3 and Codex processes to
+use updated binaries. This command applies pins; it does not discover newer
+versions. It also runs the other normal setup steps.
 Changes to the Lima definition, such as boot provisioning, apply when creating
 a new instance. Use `just update-mounts` for shared directory mount changes in
 a stopped VM, then `just start` to use them.

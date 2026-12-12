@@ -12,6 +12,11 @@ create-persistent-disk size="20GiB":
 setup:
     uv run --locked --directory scripts python -m vm_tools.start_vm setup ../mountavm.yaml
 
+# Resolve edited harness pins and apply all configured package versions to the VM.
+update-packages:
+    pnpm --dir agent-config/harness install --lockfile-only
+    @just setup
+
 # Backwards-compatible name for the complete setup.
 create: setup
 
