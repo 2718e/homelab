@@ -43,7 +43,8 @@ Guest setup builds **spud** (Skill Provisioner and UPdater) from the
 It uses the committed branch tip in `/new-projects/skill-installer` if present,
 otherwise the branch must be published on GitHub. Run `spud --version` to see
 the installed commit.
-Each setup run syncs `opinionated-setup` into `~/.agents/skills` from the
+Each setup run syncs `opinionated-setup` and `does-this-exist`
+into `~/.agents/skills` from the
 [public skills repository](https://github.com/2718e/skills). Edit
 `agent-config/skills.toml` to change the machine selection. To reapply it, run
 `spud sync --config /opt/agent-config/skills.toml`. Sync runs without pruning,
