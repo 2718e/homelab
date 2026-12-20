@@ -323,18 +323,6 @@ if [[ $(uv --version 2>/dev/null | cut -d " " -f2) != "$UV_VERSION" ]] ||
     install -m 0755 "$work/uv-x86_64-unknown-linux-gnu/"{uv,uvx} /usr/local/bin/
 fi
 
-# Debian's Go can be older than the skill installer's minimum.
-skills_module=github.com/owainlewis/skills
-installed_skills=
-if [[ -x /usr/local/bin/skills ]]; then
-    installed_skills=$(go version -m /usr/local/bin/skills 2>/dev/null |
-        awk -v module="$skills_module" '$1 == "mod" && $2 == module { print $3 }' || true)
-fi
-if [[ $installed_skills != "$SKILLS_VERSION" ]]; then
-    HOME=/root GOBIN=/usr/local/bin GOCACHE="$work/go-cache" GOTOOLCHAIN="$SKILLS_GO_TOOLCHAIN+auto" \
-        go install "$skills_module@$SKILLS_VERSION"
-fi
-
 ensure_dir 0755 /opt/harness
 for manifest in package.json pnpm-lock.yaml pnpm-workspace.yaml; do
     ensure_file 0644 "/opt/harness/$manifest" "/opt/agent-config/harness/$manifest"

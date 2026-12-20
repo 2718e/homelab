@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+source "$(dirname -- "$0")/../versions.env"
+
+# Prefer the unpublished branch when the development checkout is mounted.
+repo=https://github.com/2718e/skill-installer.git
+checkout=/new-projects/skill-installer
+ref="refs/heads/$SPUD_BRANCH"
+if git -C "$checkout" show-ref --verify --quiet "$ref" 2>/dev/null; then
+    repo=$checkout
+fi
+revision=$(git ls-remote --exit-code "$repo" "$ref" | cut -f1)
+if [[ $(/usr/local/bin/spud --version 2>/dev/null || true) != "$revision" ]]; then
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    git init -q "$work/source"
+    cd "$work/source"
+    git fetch --depth=1 "$repo" "$ref"
+    git checkout -q --detach FETCH_HEAD
+    revision=$(git rev-parse HEAD)
+    # Debian's Go can be older than the installer's minimum.
+    GOTOOLCHAIN="$SPUD_GO_TOOLCHAIN+auto" \
+        go build -trimpath -ldflags "-X main.version=$revision" -o "$work/spud" .
+    sudo -n install -m 0755 "$work/spud" /usr/local/bin/spud
+fi
+
+# Retire only the upstream version installed by earlier guest setup.
+if go version -m /usr/local/bin/skills 2>/dev/null |
+    awk '$1 == "mod" && $2 == "github.com/owainlewis/skills" && $3 == "v0.2.1" { found=1 } END { exit !found }'; then
+    sudo -n rm /usr/local/bin/skills
+fi

@@ -36,11 +36,19 @@ and `limactl shell agentvm -- sudo tail -100 /var/log/cloud-init-output.log`.
 
 ## Harness configuration and skills
 
-Guest setup installs the [skills CLI](https://github.com/owainlewis/skills)
-and fills in the global `opinionated-setup` skill in `~/.agents/skills` when
-missing. It downloads the skill from the public
-[2718e/skills repository](https://github.com/2718e/skills). Other skills can be
-installed per project with the `skills` command.
+Guest setup builds **spud** (Skill Provisioner and UPdater) from the
+[installer fork](https://github.com/2718e/skill-installer) and installs it as
+`/usr/local/bin/spud`. Setup follows the temporary branch
+`spud-binary-and-arbitrary-paths` configured in `agent-config/versions.env`.
+It uses the committed branch tip in `/new-projects/skill-installer` if present,
+otherwise the branch must be published on GitHub. Run `spud --version` to see
+the installed commit.
+Each setup run syncs `opinionated-setup` into `~/.agents/skills` from the
+[public skills repository](https://github.com/2718e/skills). Edit
+`agent-config/skills.toml` to change the machine selection. To reapply it, run
+`spud sync --config /opt/agent-config/skills.toml`. Sync runs without pruning,
+so removing an entry leaves the installed skill in place. The machine manifest
+is separate from the default personal manifest in `~/.claude/skills.toml`.
 
 To edit the skills repository from the VM, add a local checkout as a writable
 project mount in `mountavm.yaml`. For an existing VM, stop it and run

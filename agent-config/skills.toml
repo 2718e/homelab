@@ -1,0 +1,4 @@
+[[skill]]
+source = "https://github.com/2718e/skills"
+skills = ["opinionated-setup"]
+dirs = ["~/.agents/skills"]
