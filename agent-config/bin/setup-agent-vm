@@ -40,9 +40,8 @@ systemctl --user is-enabled --quiet docker.service || systemctl --user enable do
 systemctl --user is-active --quiet docker.service || systemctl --user start docker.service
 
 bash "$config_bin/sync-agent-config"
-if [[ ! -s "$HOME/.agents/skills/opinionated-setup/SKILL.md" ]]; then
-    /usr/local/bin/skills add https://github.com/2718e/skills --agent agents --skill opinionated-setup --global --yes
-fi
+bash "$config_bin/setup-spud"
+/usr/local/bin/spud sync --config "$config_bin/../skills.toml"
 for setting in 'user.name:Agent' 'user.email:agent@localhost' 'init.defaultBranch:main'; do
     key=${setting%%:*}
     if ! git config --global --get "$key" >/dev/null; then
