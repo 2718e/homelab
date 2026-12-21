@@ -95,3 +95,10 @@ test-browser:
 # Test the QEMU firewall in a disposable Linux network namespace.
 test-network:
     scripts/test-network
+
+# Format and lint shell and Python sources in place.
+lint:
+    uv run --locked --project scripts --group lint bash scripts/lint
+
+# Apply formatting and lint fixes, then run the unit tests.
+check: lint test

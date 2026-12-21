@@ -5,7 +5,9 @@ parent="user.slice/user-$UID.slice/user@$UID.service"
 group="$parent/agentvm-qemu"
 case $(cat /proc/self/cgroup) in
     *"0::/$parent/"*) ;;
-    *) echo "Run this command inside the user manager with systemd-run --user --scope just ..." >&2; exit 1 ;;
+    *)
+        echo "Run this command inside the user manager with systemd-run --user --scope just ..." >&2; exit 1
+        ;;
 esac
 instances=$(limactl list --format '{{.Name}} {{.Status}} {{.DriverPID}} {{.Config.HostResolver.Enabled}}')
 while read -r name state pid resolver; do

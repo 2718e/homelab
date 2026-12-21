@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Checks for required/local mount merging without a running Lima VM."""
+
 import contextlib
 import io
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+
 from vm_tools.mounts import desired_configuration
 
 
@@ -29,8 +31,7 @@ class MountMergeTests(unittest.TestCase):
 
     def test_missing_local_file_uses_default_mounts(self):
         mounts = desired_configuration(self.source)[2]
-        self.assertEqual([m["mountPoint"] for m in mounts],
-                         ["/opt/agent-config"])
+        self.assertEqual([m["mountPoint"] for m in mounts], ["/opt/agent-config"])
 
     def test_skills_checkout_can_be_mounted_as_writable_project(self):
         skills = Path(self.temp.name) / "skills"

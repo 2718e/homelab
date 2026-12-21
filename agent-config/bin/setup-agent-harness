@@ -23,4 +23,3 @@ done
 
 # Install Chromium and its Linux dependencies for the standalone agent CLI.
 bash "$config_root/bin/setup-agent-browser"
-

@@ -10,7 +10,7 @@ printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$AGENT_USER" > "$sudo_rule"
 visudo -cf "$sudo_rule"
 install -o root -g root -m 0440 "$sudo_rule" /etc/sudoers.d/99-agentvm-user
 visudo -c
-if ! su - "$AGENT_USER" -c 'sudo -n true' >/dev/null 2>&1; then
+if ! su - "$AGENT_USER" -c 'sudo -n true' > /dev/null 2>&1; then
     echo "passwordless sudo is unavailable for $AGENT_USER" >&2
     exit 1
 fi

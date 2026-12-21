@@ -14,17 +14,20 @@ if [ ! -r /opt/agent-config/versions.env ]; then
     echo "missing /opt/agent-config/versions.env; check the agent-config mount" >&2
     exit 1
 fi
+# shellcheck source=agent-config/versions.env
 source /opt/agent-config/versions.env
 
 AGENT_USER=${1:?guest user required}
-if ! id "$AGENT_USER" >/dev/null 2>&1; then
+if ! id "$AGENT_USER" > /dev/null 2>&1; then
     echo "could not find the Lima guest user: $AGENT_USER" >&2
     exit 1
 fi
 AGENT_GROUP="$(id -gn "$AGENT_USER")"
 
 storage=/mnt/lima-agvm-p
-mountpoint -q "$storage" || { echo "persistent disk is not mounted" >&2; exit 1; }
+mountpoint -q "$storage" || {
+    echo "persistent disk is not mounted" >&2; exit 1
+}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -33,11 +36,11 @@ ensure_packages() {
     local package
     local missing=()
     for package in "$@"; do
-        if [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) != installed ]]; then
+        if [[ $(dpkg-query -W -f='${db:Status-Status}' "$package" 2> /dev/null) != installed ]]; then
             missing+=("$package")
         fi
     done
-    if (( ${#missing[@]} )); then
+    if ((${#missing[@]})); then
         apt-get update
         apt-get -o DPkg::Lock::Timeout=120 install -y --no-install-recommends "${missing[@]}"
     fi
@@ -104,11 +107,11 @@ PACKAGES=(
 ensure_packages "${PACKAGES[@]}"
 
 # Reconnect after setup to pick up newly assigned KVM group membership.
-if ! id -nG "$AGENT_USER" | tr ' ' '\n' | grep -Fxq kvm; then
+if ! id -nG "$AGENT_USER" | tr ' ' '\n' | grep -Fx kvm > /dev/null; then
     usermod -aG kvm "$AGENT_USER"
 fi
-if [[ $(runuser -u "$AGENT_USER" -- /usr/local/bin/limactl --version 2>/dev/null || true) != "limactl version $LIMA_VERSION" ]] ||
-    ! command -v lima >/dev/null; then
+if [[ $(runuser -u "$AGENT_USER" -- /usr/local/bin/limactl --version 2> /dev/null || true) != "limactl version $LIMA_VERSION" ]] ||
+    ! command -v lima > /dev/null; then
     archive="lima-$LIMA_VERSION-Linux-x86_64.tar.gz"
     curl -fsSLo "$work/$archive" "https://github.com/lima-vm/lima/releases/download/v$LIMA_VERSION/$archive"
     printf '%s  %s\n' "$LIMA_SHA256" "$work/$archive" | sha256sum -c -
@@ -121,19 +124,19 @@ if [[ ! -s /usr/share/keyrings/tailscale-archive-keyring.gpg ]]; then
     curl -fsSLo "$work/tailscale.gpg" https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg
     ensure_file 0644 /usr/share/keyrings/tailscale-archive-keyring.gpg "$work/tailscale.gpg"
 fi
-ensure_file 0644 /etc/apt/sources.list.d/tailscale.list <<'EOF'
+ensure_file 0644 /etc/apt/sources.list.d/tailscale.list << 'EOF'
 # Tailscale packages for debian trixie
 deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main
 EOF
 # Keep package post-install hooks from starting Tailscale on disposable storage.
-if ! command -v tailscaled >/dev/null && [[ $(systemctl is-enabled tailscaled.service 2>/dev/null || true) != masked ]]; then
+if ! command -v tailscaled > /dev/null && [[ $(systemctl is-enabled tailscaled.service 2> /dev/null || true) != masked ]]; then
     systemctl mask tailscaled.service
 fi
 ensure_dir 0700 "$storage/tailscale"
 ensure_packages tailscale
 ensure_dir 0755 /etc/systemd/system/tailscaled.service.d
 changed=false
-ensure_file 0644 /etc/systemd/system/tailscaled.service.d/persistent-state.conf <<'EOF'
+ensure_file 0644 /etc/systemd/system/tailscaled.service.d/persistent-state.conf << 'EOF'
 [Unit]
 RequiresMountsFor=/mnt/lima-agvm-p
 [Service]
@@ -141,7 +144,7 @@ ExecStartPre=/usr/bin/mountpoint -q /mnt/lima-agvm-p
 ExecStart=
 ExecStart=/usr/sbin/tailscaled --state=/mnt/lima-agvm-p/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=${PORT} $FLAGS
 EOF
-if [[ $(systemctl is-enabled tailscaled.service 2>/dev/null || true) == masked ]]; then
+if [[ $(systemctl is-enabled tailscaled.service 2> /dev/null || true) == masked ]]; then
     systemctl unmask tailscaled.service
 fi
 if $changed || [[ $(systemctl show -p NeedDaemonReload --value tailscaled.service) == yes ]]; then
@@ -149,7 +152,7 @@ if $changed || [[ $(systemctl show -p NeedDaemonReload --value tailscaled.servic
     systemctl try-restart tailscaled.service
 fi
 ensure_service tailscaled.service
-if ! tailscale debug prefs | jq -e --arg user "$AGENT_USER" '.OperatorUser == $user and .RunSSH' >/dev/null; then
+if ! tailscale debug prefs | jq -e --arg user "$AGENT_USER" '.OperatorUser == $user and .RunSSH' > /dev/null; then
     tailscale set --operator="$AGENT_USER" --ssh
 fi
 
@@ -157,7 +160,7 @@ fi
 # Tailscale is connected, then apply SSH to the active profile. This service
 # does not block VM boot or require tailnet credentials during setup.
 changed=false
-ensure_file 0755 /usr/local/sbin/enable-tailscale-ssh <<'EOF'
+ensure_file 0755 /usr/local/sbin/enable-tailscale-ssh << 'EOF'
 #!/bin/bash
 set -euo pipefail
 until tailscale status --json 2>/dev/null | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("BackendState") != "Running")' 2>/dev/null; do
@@ -165,7 +168,7 @@ until tailscale status --json 2>/dev/null | python3 -c 'import json, sys; sys.ex
 done
 tailscale set --ssh
 EOF
-ensure_file 0644 /etc/systemd/system/enable-tailscale-ssh.service <<'EOF'
+ensure_file 0644 /etc/systemd/system/enable-tailscale-ssh.service << 'EOF'
 [Unit]
 Description=Enable Tailscale SSH after enrollment
 After=tailscaled.service
@@ -186,7 +189,7 @@ if $changed || [[ $(systemctl show -p NeedDaemonReload --value enable-tailscale-
 fi
 # The helper exits successfully after enrollment. Leave it alone once connected.
 systemctl is-enabled --quiet enable-tailscale-ssh.service || systemctl enable enable-tailscale-ssh.service
-if ! tailscale status --json | jq -e '.BackendState == "Running"' >/dev/null; then
+if ! tailscale status --json | jq -e '.BackendState == "Running"' > /dev/null; then
     systemctl is-active --quiet enable-tailscale-ssh.service || systemctl start enable-tailscale-ssh.service
 fi
 
@@ -195,7 +198,7 @@ if [[ ! -s /etc/apt/keyrings/docker.asc ]]; then
     curl -fsSLo "$work/docker.asc" https://download.docker.com/linux/debian/gpg
     ensure_file 0644 /etc/apt/keyrings/docker.asc "$work/docker.asc"
 fi
-ensure_file 0644 /etc/apt/sources.list.d/docker.list <<'EOF'
+ensure_file 0644 /etc/apt/sources.list.d/docker.list << 'EOF'
 deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable
 EOF
 ensure_packages docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-ce-rootless-extras
@@ -203,19 +206,19 @@ for unit in docker.socket docker.service containerd.service; do
     if systemctl is-active --quiet "$unit"; then
         systemctl stop "$unit"
     fi
-    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+    if systemctl is-enabled --quiet "$unit" 2> /dev/null; then
         systemctl disable "$unit"
     fi
 done
 for unit in docker.service docker.socket; do
-    if [[ $(systemctl is-enabled "$unit" 2>/dev/null || true) != masked ]]; then
+    if [[ $(systemctl is-enabled "$unit" 2> /dev/null || true) != masked ]]; then
         systemctl mask "$unit"
     fi
 done
-if getent group docker >/dev/null && id -nG "$AGENT_USER" | tr ' ' '\n' | grep -Fxq docker; then
+if getent group docker > /dev/null && id -nG "$AGENT_USER" | tr ' ' '\n' | grep -Fx docker > /dev/null; then
     gpasswd -d "$AGENT_USER" docker
 fi
-if [[ $(loginctl show-user "$AGENT_USER" -p Linger --value 2>/dev/null) != yes ]]; then
+if [[ $(loginctl show-user "$AGENT_USER" -p Linger --value 2> /dev/null) != yes ]]; then
     loginctl enable-linger "$AGENT_USER"
 fi
 
@@ -261,14 +264,14 @@ for directory in "$storage/postgres" "$storage/postgres18"; do
     fi
 done
 ensure_dir 0755 /etc/shared-dev-db
-ensure_file 0644 /etc/shared-dev-db/compose.yaml <<'EOF'
+ensure_file 0644 /etc/shared-dev-db/compose.yaml << 'EOF'
 services:
   postgres:
     # systemd starts it only after checking the persistent disk is mounted.
     restart: "no"
 EOF
 ensure_dir 0755 /etc/systemd/user
-ensure_file 0644 /etc/systemd/user/shared-dev-db.service <<'EOF'
+ensure_file 0644 /etc/systemd/user/shared-dev-db.service << 'EOF'
 [Unit]
 Description=Shared development PostgreSQL
 Requires=docker.service
@@ -293,8 +296,8 @@ RestartSec=30
 WantedBy=default.target
 EOF
 
-if [[ $(node --version 2>/dev/null || true) != "v$NODE_VERSION" ]] ||
-    ! command -v npm >/dev/null; then
+if [[ $(node --version 2> /dev/null || true) != "v$NODE_VERSION" ]] ||
+    ! command -v npm > /dev/null; then
     archive="node-v$NODE_VERSION-linux-x64.tar.xz"
     curl -fsSLo "$work/$archive" "https://nodejs.org/dist/v$NODE_VERSION/$archive"
     printf '%s  %s\n' "$NODE_SHA256" "$work/$archive" | sha256sum -c -
@@ -306,17 +309,17 @@ packages=()
 for package in "pnpm:$PNPM_VERSION" "t3:$T3_VERSION"; do
     name=${package%:*}
     version=${package#*:}
-    if ! jq -e --arg name "$name" --arg version "$version" '.dependencies[$name].version == $version' <<< "$globals" >/dev/null ||
+    if ! jq -e --arg name "$name" --arg version "$version" '.dependencies[$name].version == $version' <<< "$globals" > /dev/null ||
         [[ ! -x /usr/local/bin/$name ]]; then
         packages+=("$name@$version")
     fi
 done
-if (( ${#packages[@]} )); then
+if ((${#packages[@]})); then
     npm --prefix /usr/local install --global "${packages[@]}"
 fi
 
-if [[ $(uv --version 2>/dev/null | cut -d " " -f2) != "$UV_VERSION" ]] ||
-    [[ $(uvx --version 2>/dev/null | cut -d " " -f2) != "$UV_VERSION" ]]; then
+if [[ $(uv --version 2> /dev/null | cut -d " " -f2) != "$UV_VERSION" ]] ||
+    [[ $(uvx --version 2> /dev/null | cut -d " " -f2) != "$UV_VERSION" ]]; then
     archive=uv-x86_64-unknown-linux-gnu.tar.gz
     curl -fsSLo "$work/$archive" "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$archive"
     tar -xzf "$work/$archive" -C "$work"
@@ -330,9 +333,9 @@ done
 # Record a successful install so interrupted work is retried even if the
 # manifests were already copied or some binaries were already installed.
 manifest_id=$(sha256sum /opt/harness/{package.json,pnpm-lock.yaml,pnpm-workspace.yaml})
-if [[ $(cat /opt/harness/.installed-manifests 2>/dev/null || true) != "$manifest_id" ]] ||
+if [[ $(cat /opt/harness/.installed-manifests 2> /dev/null || true) != "$manifest_id" ]] ||
     [[ ! -x /opt/harness/node_modules/.bin/codex || ! -x /opt/harness/node_modules/.bin/ast-grep ||
-       ! -x /opt/harness/node_modules/.bin/sg || ! -x /opt/harness/node_modules/.bin/tree-sitter ]]; then
+        ! -x /opt/harness/node_modules/.bin/sg || ! -x /opt/harness/node_modules/.bin/tree-sitter ]]; then
     rm -f /opt/harness/.installed-manifests
     (cd /opt/harness && HOME=/root pnpm install --prod --frozen-lockfile)
     ensure_file 0644 /opt/harness/.installed-manifests <<< "$manifest_id"
@@ -348,7 +351,7 @@ done
 [ -d /datasets ] || install -d -m 0555 /datasets
 
 # Environment for interactive shells opened through limactl.
-ensure_file 0644 /etc/profile.d/agent-env.sh <<'EOF'
+ensure_file 0644 /etc/profile.d/agent-env.sh << 'EOF'
 export PNPM_HOME="$HOME/.local/share/pnpm"
 export NPM_CONFIG_PREFIX="$HOME/.local"
 export PATH="$HOME/.local/bin:$HOME/go/bin:$PNPM_HOME:/opt/harness/node_modules/.bin:$PATH"

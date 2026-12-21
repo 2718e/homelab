@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Include extensionless scripts identified by their shebangs.
+mapfile -d '' -t files < <(shfmt -f=0 agent-config/bin provision scripts)
+shfmt -i 4 -ci -sr -w "${files[@]}"
+status=0
+ruff check --fix scripts || status=1
+ruff format scripts
+shellcheck -x -P scripts "${files[@]}" || status=1
+exit "$status"

@@ -2,27 +2,29 @@
 # Reconcile a booted Lima guest with this checkout's harness configuration.
 set -euo pipefail
 
-if (( EUID == 0 )); then
+if ((EUID == 0)); then
     echo "Run setup-agent-vm as the Lima guest user." >&2
     exit 1
 fi
 config_bin=$(cd -- "$(dirname -- "$0")" && pwd)
 export PATH="/usr/local/bin:/usr/bin:/bin:$PATH"
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export XDG_RUNTIME_DIR="/run/user/$EUID"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
 
 # Serialize setup runs in this guest, including after a disconnected shell.
-exec 9>"$XDG_RUNTIME_DIR/agent-vm-setup.lock"
+exec 9> "$XDG_RUNTIME_DIR/agent-vm-setup.lock"
 flock 9
 
 # Lima can report ready while cloud-init still holds APT's locks.
 cloud_init_status=0
-cloud-init status --wait >/dev/null || cloud_init_status=$?
+cloud-init status --wait > /dev/null || cloud_init_status=$?
 # Exit status 2 means cloud-init completed with recoverable warnings.
 case $cloud_init_status in
-    0|2) ;;
-    *) cloud-init status --long >&2; exit "$cloud_init_status" ;;
+    0 | 2) ;;
+    *)
+        cloud-init status --long >&2; exit "$cloud_init_status"
+        ;;
 esac
 
 echo "Setting up system packages and services"
@@ -33,7 +35,7 @@ if [[ ! -f "$HOME/.config/systemd/user/docker.service" ]]; then
     dockerd-rootless-setuptool.sh install
 fi
 if [[ $(systemctl --user show -p NeedDaemonReload --value shared-dev-db.service) == yes ||
-      $(systemctl --user show -p LoadState --value shared-dev-db.service) != loaded ]]; then
+    $(systemctl --user show -p LoadState --value shared-dev-db.service) != loaded ]]; then
     systemctl --user daemon-reload
 fi
 systemctl --user is-enabled --quiet docker.service || systemctl --user enable docker.service
@@ -44,7 +46,7 @@ bash "$config_bin/setup-spud"
 /usr/local/bin/spud sync --config "$config_bin/../skills.toml"
 for setting in 'user.name:Agent' 'user.email:agent@localhost' 'init.defaultBranch:main'; do
     key=${setting%%:*}
-    if ! git config --global --get "$key" >/dev/null; then
+    if ! git config --global --get "$key" > /dev/null; then
         git config --global "$key" "${setting#*:}"
     fi
 done

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guest integration; storage and service policy belong to the harness.
 set -euo pipefail
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export XDG_RUNTIME_DIR="/run/user/$EUID"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
 export COMPOSE_PROJECT_NAME=shared-dev-db
@@ -14,7 +14,9 @@ if [[ -z $source ]]; then
     source=$checkout/source
 fi
 runtime=$storage/shared-dev-db
-mountpoint -q "$storage" || { echo "Persistent database disk is not mounted" >&2; exit 1; }
+mountpoint -q "$storage" || {
+    echo "Persistent database disk is not mounted" >&2; exit 1
+}
 for file in compose.yaml Dockerfile scripts/configure.py scripts/create-db.sh scripts/setup.sh; do
     if [[ ! -f $source/$file ]]; then
         echo "The shared-dev-db source at $source is incomplete: missing $file." >&2

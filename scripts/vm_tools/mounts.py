@@ -76,7 +76,7 @@ def normalize_mounts(raw_mounts):
         mounts.append(normalized)
 
     for index, mount in enumerate(mounts):
-        for other in mounts[index + 1:]:
+        for other in mounts[index + 1 :]:
             if mount["mountPoint"] == other["mountPoint"]:
                 fail(f"duplicate mountPoint: {mount['mountPoint']}")
             for key in ("mountPoint", "location"):
@@ -109,5 +109,3 @@ def desired_configuration(source):
             mount["location"] = config_dir
     combined = normalize_mounts(required + local_mounts)
     return source_data, base_path, combined, config_dir
-
-

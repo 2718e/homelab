@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Resolve the required mount before creating a Lima instance."""
+
 import argparse
 import json
 import os
@@ -7,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import yaml
+
 from .mounts import desired_configuration, fail, temporary_yaml
 
 START_TIMEOUT = "30m"
@@ -34,7 +36,9 @@ def ensure_disk(*, required=False):
     names = {disk.get("name") for disk in lima_records("disk", "list")}
     legacy = names & {"agentvm-db", "agentvm-persist"}
     if legacy:
-        fail(f"legacy disk(s) {', '.join(sorted(legacy))} exist; see README migration instructions before continuing")
+        fail(
+            f"legacy disk(s) {', '.join(sorted(legacy))} exist; see README migration instructions before continuing"
+        )
     if "agvm-p" in names:
         return
     if required:
@@ -88,11 +92,23 @@ def main():
         existing = any(instance.get("name") == "agentvm" for instance in lima_records("list"))
         ensure_disk(required=existing)
         if existing and args.action != "recreate":
-            subprocess.run(["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "agentvm"], check=True)
+            subprocess.run(
+                ["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "agentvm"], check=True
+            )
         else:
             if existing:
                 subprocess.run(["limactl", "delete", "--force", "agentvm"], check=True)
-            subprocess.run(["limactl", "start", "--tty=false", f"--timeout={START_TIMEOUT}", "--name=agentvm", temp_path], check=True)
+            subprocess.run(
+                [
+                    "limactl",
+                    "start",
+                    "--tty=false",
+                    f"--timeout={START_TIMEOUT}",
+                    "--name=agentvm",
+                    temp_path,
+                ],
+                check=True,
+            )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         fail(f"could not {args.action} agentvm: {error}")
     finally:

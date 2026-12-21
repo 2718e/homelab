@@ -7,3 +7,16 @@ dependencies = ["pyyaml>=6.0.2,<7"]
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+lint = [
+    "ruff>=0.17.8",
+    "shellcheck-py>=0.11.0.1",
+    "shfmt-py>=4.3.0",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
