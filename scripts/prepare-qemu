@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Source from guard-network. Lima searches ../share/qemu relative to the
+# executable override, so give the wrapper a private installation prefix.
+AGENTVM_QEMU=$(command -v qemu-system-x86_64)
+export AGENTVM_QEMU
+prefix="${XDG_RUNTIME_DIR:?}/agentvm-qemu"
+install -d -m 700 "$prefix/bin" "$prefix/share"
+export QEMU_SYSTEM_X86_64="$prefix/bin/guarded-qemu"
+install -m 700 "$(dirname "${BASH_SOURCE[0]}")/guarded-qemu" "$QEMU_SYSTEM_X86_64"
+share="$(dirname "$AGENTVM_QEMU")/../share/qemu"
+if [[ -r "$share/edk2-x86_64-code.fd" ]]; then
+    ln -sfnT "$(realpath "$share")" "$prefix/share/qemu"
+fi

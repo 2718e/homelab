@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Run before Lima starts. Only QEMU enters the restricted cgroup.
+set -euo pipefail
+parent="user.slice/user-$UID.slice/user@$UID.service"
+group="$parent/agentvm-qemu"
+case $(cat /proc/self/cgroup) in
+    *"0::/$parent/"*) ;;
+    *) echo "Run this command inside the user manager with systemd-run --user --scope just ..." >&2; exit 1 ;;
+esac
+instances=$(limactl list --format '{{.Name}} {{.Status}} {{.DriverPID}} {{.Config.HostResolver.Enabled}}')
+while read -r name state pid resolver; do
+    [[ $name == agentvm ]] || continue
+    if [[ $state == Running ]]; then
+        if ! grep -Fxq "0::/$group" "/proc/$pid/cgroup"; then
+            echo "agentvm is running without isolation. Save work and run just restart." >&2
+            exit 1
+        fi
+    elif [[ $state == Stopped && $resolver != false ]]; then
+        # Existing instances retain their own copy of agentvm.yaml.
+        limactl edit --set '.hostResolver.enabled = false' agentvm
+    fi
+done <<< "$instances"
+mkdir -p "/sys/fs/cgroup/$group"
+export AGENTVM_CGROUP="/sys/fs/cgroup/$group"
+source "$(dirname "$0")/prepare-qemu"
+# Replace just our own table in one transaction. Match before output DNAT
+# (including Docker published ports) and again after address translation.
+sed "s/@UID@/$UID/g" "$(dirname "$0")/agentvm.nft" | sudo /usr/sbin/nft -f -
+exec "$@"

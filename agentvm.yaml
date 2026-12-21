@@ -11,6 +11,10 @@ cpus: 4
 memory: 8GiB
 disk: 60GiB
 
+# Lima hostResolver needs guest connections to ephemeral host loopback ports.
+hostResolver:
+  enabled: false
+
 # Rootless Docker manages its own containerd in the guest.
 containerd:
   user: false

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$$" > "${AGENTVM_CGROUP:?}/cgroup.procs"
+grep -Fxq "0::${AGENTVM_CGROUP#/sys/fs/cgroup}" /proc/self/cgroup
+exec "${AGENTVM_QEMU:?}" "$@"

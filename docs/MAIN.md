@@ -1,5 +1,7 @@
 # Agent VM and persistent storage
 
+See [host loopback isolation](agentvm-network.md) for Linux firewall prerequisites. Existing VMs need one `just restart` to apply the guard.
+
 With Lima, uv, just, and virtiofsd installed on the host, run from this directory:
 
 ```sh

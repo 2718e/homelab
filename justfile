@@ -10,7 +10,7 @@ create-persistent-disk size="20GiB":
 
 # Create or start the VM and run all guest setup steps.
 setup:
-    uv run --locked --directory scripts python -m vm_tools.start_vm setup ../mountavm.yaml
+    scripts/guard-network uv run --locked --directory scripts python -m vm_tools.start_vm setup ../mountavm.yaml
 
 # Resolve edited harness pins and apply all configured package versions to the VM.
 update-packages:
@@ -22,11 +22,11 @@ create: setup
 
 # Create or start the VM with only the Lima bootstrap.
 provision:
-    uv run --locked --directory scripts python -m vm_tools.start_vm provision ../mountavm.yaml
+    scripts/guard-network uv run --locked --directory scripts python -m vm_tools.start_vm provision ../mountavm.yaml
 
 start:
     uv run --locked --directory scripts python -m vm_tools.start_vm check-disk
-    limactl start --timeout=30m agentvm
+    scripts/guard-network limactl start --timeout=30m agentvm
 
 stop:
     limactl stop agentvm
@@ -34,12 +34,12 @@ stop:
 restart:
     uv run --locked --directory scripts python -m vm_tools.start_vm check-disk
     -limactl stop agentvm
-    limactl start --timeout=30m agentvm
+    scripts/guard-network limactl start --timeout=30m agentvm
 
 # Delete, recreate, and set up the VM. Guest state and auth are lost; the separately
 # created agvm-p disk is retained. Ensure it exists before deleting the VM.
 recreate:
-    uv run --locked --directory scripts python -m vm_tools.start_vm recreate ../mountavm.yaml
+    scripts/guard-network uv run --locked --directory scripts python -m vm_tools.start_vm recreate ../mountavm.yaml
 
 delete:
     limactl delete --force agentvm
@@ -91,3 +91,7 @@ test-nested:
 # Validate the standalone browser harness in a nested Debian 13 VM.
 test-browser:
     limactl shell agentvm -- /usr/bin/sg kvm -c 'bash /opt/agent-config/bin/nested-browser-smoke'
+
+# Test the QEMU firewall in a disposable Linux network namespace.
+test-network:
+    scripts/test-network

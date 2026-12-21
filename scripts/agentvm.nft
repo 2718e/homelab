@@ -1,0 +1,16 @@
+table inet agentvm_@UID@
+flush table inet agentvm_@UID@
+table inet agentvm_@UID@ {
+    chain local_guard {
+        ct direction reply return
+        fib daddr type local counter reject
+    }
+    chain early {
+        type filter hook output priority -150; policy accept;
+        socket cgroupv2 level 4 "user.slice/user-@UID@.slice/user@@UID@.service/agentvm-qemu" jump local_guard
+    }
+    chain late {
+        type filter hook output priority filter; policy accept;
+        socket cgroupv2 level 4 "user.slice/user-@UID@.slice/user@@UID@.service/agentvm-qemu" jump local_guard
+    }
+}

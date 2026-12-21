@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Test real sockets without changing any host firewall rules.
+set -euo pipefail
+cd "$(dirname "$0")"
+export AGENTVM_CGROUP="/sys/fs/cgroup/user.slice/user-$UID.slice/user@$UID.service/agentvm-qemu"
+mkdir -p "$AGENTVM_CGROUP"
+# Exercise Lima's firmware lookup relative to the overridden executable.
+(
+    XDG_RUNTIME_DIR=$(mktemp -d)
+    trap 'rm -rf -- "$XDG_RUNTIME_DIR"' EXIT
+    source ./prepare-qemu
+    "$QEMU_SYSTEM_X86_64" --version
+    firmware=../share/qemu/edk2-x86_64-code.fd
+    original="$(dirname "$AGENTVM_QEMU")/$firmware"
+    if [[ -r "$original" ]]; then
+        test "$(dirname "$QEMU_SYSTEM_X86_64")/$firmware" -ef "$original"
+    fi
+)
+export HOST_UID=$UID
+exec unshare -Urn bash -eu <<'TEST'
+/usr/sbin/ip link set lo up
+for run in 1 2; do
+    sed "s/@UID@/$HOST_UID/g" agentvm.nft | /usr/sbin/nft -f -
+done
+python3 - <<'PY'
+import os, socket
+from pathlib import Path
+
+for family, address in [(socket.AF_INET, '127.0.0.1'), (socket.AF_INET6, '::1')]:
+    with socket.socket(family) as host:
+        host.bind((address, 0))
+        host.listen()
+        host.settimeout(2)
+        reader, writer = os.pipe()
+        pid = os.fork()
+        if not pid:
+            os.close(reader)
+            Path(os.environ['AGENTVM_CGROUP'], 'cgroup.procs').write_text(str(os.getpid()))
+            with socket.socket(family) as guest:
+                guest.settimeout(2)
+                try:
+                    guest.connect(host.getsockname())
+                except ConnectionRefusedError:
+                    pass
+                else:
+                    raise AssertionError('guest reached host')
+            with socket.socket(family) as guest:
+                guest.bind((address, 0))
+                guest.listen()
+                guest.settimeout(2)
+                os.write(writer, str(guest.getsockname()[1]).encode())
+                with guest.accept()[0] as conn:
+                    conn.sendall(b'ok')
+            os._exit(0)
+        os.close(writer)
+        port = int(os.read(reader, 32))
+        os.close(reader)
+        with socket.create_connection((address, port), timeout=2) as conn:
+            assert conn.recv(2) == b'ok'
+        assert os.waitpid(pid, 0)[1] == 0
+        print(address, 'guest blocked, host connected and received reply')
+PY
+TEST
