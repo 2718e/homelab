@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# The check function invokes each probe by name.
+# shellcheck disable=SC2329
+# Guest self-report only. Do not print database URLs, device keys or Serve paths.
+set -euo pipefail
+status=0
+check() {
+    local description=$1
+    shift
+    if "$@" > /dev/null; then
+        echo "PASS $description"
+    else
+        echo "FAIL $description" >&2
+        status=1
+    fi
+}
+readonly_config() {
+    findmnt -rn -M /opt/agent-config -O ro
+}
+tagged() {
+    tailscale status --json | jq -e '.BackendState == "Running" and ((.Self.Tags // []) | index("tag:agentvm") != null)'
+}
+ssh_enabled() {
+    tailscale debug prefs | jq -e .RunSSH
+}
+no_funnel() {
+    tailscale serve status --json | jq -e '[.. | objects | .AllowFunnel? // {} | .[]] | any | not'
+}
+rootless() {
+    DOCKER_HOST="unix:///run/user/$EUID/docker.sock" timeout 30 docker info --format '{{json .SecurityOptions}}' | jq -e 'any(.[]; contains("rootless"))'
+}
+profile() {
+    cmp -s /opt/agent-config/bin/db_url.py /usr/local/lib/agentvm-db-url.py &&
+        grep -Fq '/usr/bin/python3 -I /usr/local/lib/agentvm-db-url.py' /etc/profile.d/agent-env.sh &&
+        /usr/bin/python3 -I /usr/local/lib/agentvm-db-url.py
+}
+check "read-only harness mount" readonly_config
+check "persistent disk mounted" mountpoint -q /mnt/lima-agvm-p
+check "validated database URL and profile" profile
+check "rootless Docker" rootless
+check "Tailscale connected with tag:agentvm" tagged
+check "Tailscale SSH enabled" ssh_enabled
+check "Tailscale Funnel disabled" no_funnel
+check "public DNS resolution" timeout 15 getent hosts deb.debian.org
+echo "INFO Serve TCP ports"
+tailscale serve status --json | jq -r '(.TCP // {}) | keys[]' || status=1
+echo "INFO non-loopback TCP listeners"
+ss -H -lnt | awk '$4 !~ /^(127\.|\[::1\]:)/ {print $4}'
+echo "INFO writable virtiofs mounts"
+findmnt -rn -t virtiofs -o TARGET,VFS-OPTIONS | awk '$2 ~ /^rw(,|$)/ {print $1}'
+echo "Review grants and SSH access in the tailnet admin console separately."
+exit "$status"

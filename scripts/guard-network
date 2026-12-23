@@ -9,17 +9,23 @@ case $(cat /proc/self/cgroup) in
         echo "Run this command inside the user manager with systemd-run --user --scope just ..." >&2; exit 1
         ;;
 esac
-instances=$(limactl list --format '{{.Name}} {{.Status}} {{.DriverPID}} {{.Config.HostResolver.Enabled}}')
-while read -r name state pid resolver; do
+instances=$(limactl list --format '{{.Name}} {{.Status}} {{.DriverPID}} {{.Config.HostResolver.Enabled}} {{len .Config.DNS}}')
+while read -r name state pid resolver dns_count; do
     [[ $name == agentvm ]] || continue
     if [[ $state == Running ]]; then
         if ! grep -Fxq "0::/$group" "/proc/$pid/cgroup"; then
             echo "agentvm is running without isolation. Save work and run just restart." >&2
             exit 1
         fi
-    elif [[ $state == Stopped && $resolver != false ]]; then
+    elif [[ $state == Stopped && ($resolver != false || $dns_count == 0) ]]; then
         # Existing instances retain their own copy of agentvm.yaml.
-        limactl edit --set '.hostResolver.enabled = false' agentvm
+        settings=".hostResolver.enabled = false"
+        if [[ $dns_count == 0 ]]; then
+            settings+=' | .dns = ["1.1.1.1", "1.0.0.1"]'
+            dns_script=$(python3 -I -c 'import json, sys; print(json.dumps(sys.stdin.read()))' < "$(dirname "$0")/../provision/dns.sh")
+            settings+=" | .provision += [{\"mode\": \"boot\", \"script\": $dns_script}]"
+        fi
+        limactl edit --set "$settings" agentvm
     fi
 done <<< "$instances"
 mkdir -p "/sys/fs/cgroup/$group"
@@ -27,5 +33,5 @@ export AGENTVM_CGROUP="/sys/fs/cgroup/$group"
 source "$(dirname "$0")/prepare-qemu"
 # Replace just our own table in one transaction. Match before output DNAT
 # (including Docker published ports) and again after address translation.
-sed "s/@UID@/$UID/g" "$(dirname "$0")/agentvm.nft" | sudo /usr/sbin/nft -f -
+python3 -I "$(dirname "$0")/render_network.py" | sudo /usr/sbin/nft -f -
 exec "$@"

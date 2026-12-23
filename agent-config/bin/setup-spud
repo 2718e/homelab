@@ -3,13 +3,8 @@ set -euo pipefail
 # shellcheck source=agent-config/versions.env
 source "$(dirname -- "$0")/../versions.env"
 
-# Prefer the unpublished branch when the development checkout is mounted.
 repo=https://github.com/2718e/skill-installer.git
-checkout=/new-projects/skill-installer
 ref="refs/heads/$SPUD_BRANCH"
-if git -C "$checkout" show-ref --verify --quiet "$ref" 2> /dev/null; then
-    repo=$checkout
-fi
 revision=$(git ls-remote --exit-code "$repo" "$ref" | cut -f1)
 if [[ $(/usr/local/bin/spud --version 2> /dev/null || true) != "$revision" ]]; then
     work=$(mktemp -d)

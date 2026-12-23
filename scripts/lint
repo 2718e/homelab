@@ -5,7 +5,7 @@ set -euo pipefail
 mapfile -d '' -t files < <(shfmt -f=0 agent-config/bin provision scripts)
 shfmt -i 4 -ci -sr -w "${files[@]}"
 status=0
-ruff check --fix scripts || status=1
-ruff format scripts
+ruff check --fix scripts agent-config/bin/db_url.py || status=1
+ruff format scripts agent-config/bin/db_url.py
 shellcheck -x -P scripts "${files[@]}" || status=1
 exit "$status"

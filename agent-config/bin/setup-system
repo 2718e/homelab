@@ -350,6 +350,7 @@ done
 [ -d /new-projects ] || install -d -m 0775 -o "$AGENT_USER" -g "$AGENT_GROUP" /new-projects
 [ -d /datasets ] || install -d -m 0555 /datasets
 
+ensure_file 0644 /usr/local/lib/agentvm-db-url.py /opt/agent-config/bin/db_url.py
 # Environment for interactive shells opened through limactl.
 ensure_file 0644 /etc/profile.d/agent-env.sh << 'EOF'
 export PNPM_HOME="$HOME/.local/share/pnpm"
@@ -359,8 +360,13 @@ export UV_PROJECT_ENVIRONMENT=.venv-agent-container
 export UV_LINK_MODE=copy
 export GIT_TERMINAL_PROMPT=0
 export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+unset SHARED_DEV_DB_BASE_URL
 if [ -r /mnt/lima-agvm-p/config/connection.env ]; then
-    . /mnt/lima-agvm-p/config/connection.env
+    if SHARED_DEV_DB_BASE_URL=$(/usr/bin/python3 -I /usr/local/lib/agentvm-db-url.py); then
+        export SHARED_DEV_DB_BASE_URL
+    else
+        unset SHARED_DEV_DB_BASE_URL
+    fi
 fi
 EOF
 ensure_link /opt/agent-config/bin/shared-db /usr/local/bin/shared-db

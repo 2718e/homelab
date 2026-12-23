@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Compare the live rules with the same rules compiled in a disposable namespace.
+set -euo pipefail
+cd "$(dirname "$0")"
+status=0
+fail() {
+    echo "FAIL $*" >&2
+    status=1
+}
+instance=$(limactl list agentvm --format '{{.Status}} {{.DriverPID}} {{.Config.HostResolver.Enabled}}')
+read -r state pid resolver <<< "$instance"
+if [[ $state != Running || ! $pid =~ ^[1-9][0-9]*$ ]]; then
+    echo 'FAIL agentvm is not running. Start it with just start.' >&2
+    exit 1
+fi
+group="user.slice/user-$UID.slice/user@$UID.service/agentvm-qemu"
+if grep -Fxq "0::/$group" "/proc/$pid/cgroup" && [[ $resolver == false ]]; then
+    echo "PASS QEMU cgroup and disabled Lima host resolver"
+else
+    fail "QEMU cgroup or host resolver configuration. Run just restart."
+fi
+table="agentvm_$UID"
+if expected=$(python3 -I render_network.py | unshare -Urn bash -ec '/usr/sbin/nft -f - && /usr/sbin/nft -s list table inet "$1"' _ "$table") &&
+    actual=$(sudo /usr/sbin/nft -s list table inet "$table") && [[ $expected == "$actual" ]]; then
+    echo "PASS current host and LAN firewall rules match"
+else
+    fail "Cannot verify current firewall. Check user namespaces, sudo and network changes. Run just restart."
+fi
+limactl shell agentvm -- bash /opt/agent-config/bin/security-check || fail "guest checks incomplete or failed"
+exit "$status"
