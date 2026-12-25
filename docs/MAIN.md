@@ -1,6 +1,6 @@
 # Agent VM and persistent storage
 
-See [host loopback isolation](agentvm-network.md) for Linux firewall prerequisites. Existing VMs need one `just restart` to apply the guard.
+See [host and LAN isolation](agentvm-network.md) for Linux firewall prerequisites. For an existing VM run `just restart`, then `just setup` and `just security-check`.
 
 With Lima, uv, just, and virtiofsd installed on the host, run from this directory:
 
@@ -42,9 +42,8 @@ Guest setup builds **spud** (Skill Provisioner and UPdater) from the
 [installer fork](https://github.com/2718e/skill-installer) and installs it as
 `/usr/local/bin/spud`. Setup follows the temporary branch
 `spud-binary-and-arbitrary-paths` configured in `agent-config/versions.env`.
-It uses the committed branch tip in `/new-projects/skill-installer` if present,
-otherwise the branch must be published on GitHub. Run `spud --version` to see
-the installed commit.
+Setup always fetches the published branch from GitHub and ignores local clones.
+Run `spud --version` to see the installed commit.
 Each setup run syncs `opinionated-setup` and `does-this-exist`
 into `~/.agents/skills` from the
 [public skills repository](https://github.com/2718e/skills). Edit
@@ -74,7 +73,7 @@ for connecting, refreshing it, and extensions.
 ## Remote access
 
 New VMs have Tailscale installed, its daemon enabled, and Tailscale SSH
-configured. The guest user is the Tailscale operator. To enroll the VM, run `tailscale up` in `just shell` and
+configured. The guest user is the Tailscale operator. Configure [tag:agentvm and access rules](agentvm-network.md#tailnet-access), then run `just tailscale-tag` on the host and
 follow the sign-in link. A background service enables Tailscale SSH after
 the VM connects; this can take a few seconds. Install Tailscale on your remote device and sign it
 into the same tailnet, then connect using `ssh GUEST_USER@VM_TAILSCALE_NAME`.
@@ -82,7 +81,7 @@ The tailnet's network and SSH access rules must allow the connection.
 
 Tailscale has an upstream issue where an operator configured before the first
 login may still be denied access to `tailscale up` or `tailscale login`. If
-that happens, run `sudo tailscale up` instead. Tailscale state lives on the
+that happens, run `just tailscale-tag` from the host. Tailscale state lives on the
 persistent disk and survives recreation. Key expiry,
 revocation or tailnet policy may still require reauthentication. Never run two
 VMs using copies of the same Tailscale identity.

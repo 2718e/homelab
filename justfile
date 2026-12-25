@@ -102,3 +102,15 @@ lint:
 
 # Apply formatting and lint fixes, then run the unit tests.
 check: lint test
+
+# Compare the live host guard with current LAN routes and audit the guest.
+security-check:
+    scripts/security-check
+
+# Enroll with the dedicated machine tag after configuring tailnet policy.
+tailscale-tag:
+    limactl shell agentvm -- sudo tailscale login --advertise-tags=tag:agentvm --ssh
+
+# Refresh the QEMU firewall after LAN prefix changes without rebooting.
+refresh-network:
+    scripts/guard-network true

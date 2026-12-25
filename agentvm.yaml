@@ -14,6 +14,8 @@ disk: 60GiB
 # Lima hostResolver needs guest connections to ephemeral host loopback ports.
 hostResolver:
   enabled: false
+# The guard blocks LAN DNS. Keep this list in sync with provision/dns.sh.
+dns: [1.1.1.1, 1.0.0.1]
 
 # Rootless Docker manages its own containerd in the guest.
 containerd:
@@ -47,5 +49,7 @@ portForwards:
     hostIP: 127.0.0.1
 
 provision:
+  - mode: boot
+    file: ./provision/dns.sh
   - mode: system
     file: ./provision/system.sh

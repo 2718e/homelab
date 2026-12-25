@@ -17,10 +17,20 @@ mkdir -p "$AGENTVM_CGROUP"
     fi
 )
 export HOST_UID=$UID
-exec unshare -Urn bash -eu << 'TEST'
+exec unshare -Urn bash -euo pipefail << 'TEST'
 /usr/sbin/ip link set lo up
+ip link add lan type dummy
+ip link set lan up
+ip addr add 192.0.2.1/24 dev lan
+ip -6 addr add 2001:db8:1::1/64 dev lan nodad
+ip route add default via 192.0.2.2
+ip -6 route add default via 2001:db8:1::2
 for run in 1 2; do
-    sed "s/@UID@/$HOST_UID/g" agentvm.nft | /usr/sbin/nft -f -
+    python3 -I render_network.py "$HOST_UID" | /usr/sbin/nft -f -
 done
+# Verify the late hook also catches a public destination translated to the LAN.
+/usr/sbin/nft add table ip test_nat
+/usr/sbin/nft 'add chain ip test_nat output { type nat hook output priority dstnat; }'
+/usr/sbin/nft add rule ip test_nat output ip daddr 203.0.113.7 dnat to 192.168.1.1
 exec python3 tests/network_sockets.py
 TEST

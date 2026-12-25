@@ -11,8 +11,8 @@ tmux new -s r
 tmux attach -t r
 # start or attach
 tmux new -A -s r
-# Start tailscale
-tailscale up
+# Enroll from the host with just tailscale-tag after configuring access rules.
+tailscale status
 # start t3 code
 t3 serve --tailscale-serve
 # t3 second pairing for local browser

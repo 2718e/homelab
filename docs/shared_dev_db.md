@@ -14,8 +14,8 @@ export DATABASE_URL="${SHARED_DEV_DB_BASE_URL}my_project"
 works from any directory. Names start with a letter or underscore, contain letters,
 digits or underscores, and are at most 63 characters. The base URL includes
 credentials and a trailing slash and is exported in guest login shells. For a
-process that does not read shell profiles, source
-`/mnt/lima-agvm-p/config/connection.env` explicitly. This file and
+process that does not read shell profiles, run `. /etc/profile.d/agent-env.sh`. Never source
+`/mnt/lima-agvm-p/config/connection.env` directly. The profile validates a single loopback URL as data. This file and
 `shared-dev-db.env` contain credentials and are private to the guest user.
 PostgreSQL listens on guest loopback; its port is not forwarded to the host.
 
