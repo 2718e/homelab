@@ -5,7 +5,21 @@ import tempfile
 import unittest
 from pathlib import Path
 
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
 VM_ROOT = Path(__file__).resolve().parents[2]
+
+
+class SkillManifestTests(unittest.TestCase):
+    def test_vm_skills_do_not_overlap_spud_skills(self):
+        config = VM_ROOT / "agent-config"
+        local = {path.parent.name for path in (config / "skills").glob("*/SKILL.md")}
+        manifest = tomllib.loads((config / "skills.toml").read_text())
+        remote = {name for entry in manifest["skill"] for name in entry["skills"]}
+        self.assertEqual(local & remote, set())
 
 
 class HarnessConfigTests(unittest.TestCase):
@@ -42,7 +56,9 @@ class HarnessConfigTests(unittest.TestCase):
         result = self.sync()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(custom.read_text(), "user skill\n")
-        self.assertFalse((custom.parent.parent / "example").exists())
+        example = custom.parent.parent / "example"
+        self.assertTrue(example.is_symlink())
+        self.assertEqual(example.resolve(), self.source / "skills" / "example")
         guidance = self.home / ".codex" / "AGENTS.md"
         self.assertTrue(guidance.is_symlink())
         self.assertEqual(guidance.read_text(), "VM guidance\n")
@@ -50,6 +66,20 @@ class HarnessConfigTests(unittest.TestCase):
             (self.home / ".codex" / "config.toml").read_text(),
             (self.source / "codex" / "config.toml").read_text(),
         )
+
+    def test_linked_skill_reflects_edits_without_resync(self):
+        result = self.sync()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.source / "skills" / "example" / "SKILL.md").write_text("updated skill\n")
+        installed = self.home / ".agents" / "skills" / "example" / "SKILL.md"
+        self.assertEqual(installed.read_text(), "updated skill\n")
+
+    def test_sync_refuses_to_overwrite_unmanaged_skill(self):
+        existing = self.home / ".agents" / "skills" / "example" / "SKILL.md"
+        existing.parent.mkdir(parents=True)
+        existing.write_text("user skill\n")
+        self.assertNotEqual(self.sync().returncode, 0)
+        self.assertEqual(existing.read_text(), "user skill\n")
 
     def test_sync_leaves_correct_config_and_symlink_in_place(self):
         first = self.sync()

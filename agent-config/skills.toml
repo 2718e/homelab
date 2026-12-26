@@ -1,4 +1,4 @@
 [[skill]]
 source = "https://github.com/2718e/skills"
-skills = ["opinionated-setup", "does-this-exist"]
+skills = ["opinionated-setup", "does-this-exist", "passive-verbal-communication-coaching"]
 dirs = ["~/.agents/skills"]

@@ -40,11 +40,12 @@ and `limactl shell agentvm -- sudo tail -100 /var/log/cloud-init-output.log`.
 
 Guest setup builds **spud** (Skill Provisioner and UPdater) from the
 [installer fork](https://github.com/2718e/skill-installer) and installs it as
-`/usr/local/bin/spud`. Setup follows the temporary branch
-`spud-binary-and-arbitrary-paths` configured in `agent-config/versions.env`.
+`/usr/local/bin/spud`. Setup follows the `main` branch configured in
+`agent-config/versions.env`.
 Setup always fetches the published branch from GitHub and ignores local clones.
 Run `spud --version` to see the installed commit.
-Each setup run syncs `opinionated-setup` and `does-this-exist`
+Each setup run syncs `opinionated-setup`, `does-this-exist` and
+`passive-verbal-communication-coaching`
 into `~/.agents/skills` from the
 [public skills repository](https://github.com/2718e/skills). Edit
 `agent-config/skills.toml` to change the machine selection. To reapply it, run
@@ -54,8 +55,12 @@ is separate from the default personal manifest in `~/.claude/skills.toml`.
 
 To edit the skills repository from the VM, add a local checkout as a writable
 project mount in `mountavm.yaml`. For an existing VM, stop it and run
-`just update-mounts` to apply mount changes. Use `just sync-config` to refresh
-Codex configuration on its own. Restart Codex after changing installed skills.
+`just update-mounts` to apply mount changes.
+
+Guest setup and `just sync-config` refresh Codex configuration and link the
+VM-specific skills under `agent-config/skills/` into `~/.agents/skills/`.
+Sync stops if a different skill already occupies the same path.
+`just sync-config` skips the GitHub sync. Restart Codex after changing installed skills.
 
 ## Go development
 

@@ -10,3 +10,15 @@ fi
 if [[ $(readlink "$HOME/.codex/AGENTS.md") != "$config_root/AGENTS.md" ]]; then
     ln -sfnT "$config_root/AGENTS.md" "$HOME/.codex/AGENTS.md"
 fi
+
+skills_dir="$HOME/.agents/skills"
+mkdir -p "$skills_dir"
+for entry in "$config_root"/skills/*/SKILL.md; do
+    [[ -f "$entry" ]] || continue
+    skill=${entry%/SKILL.md}
+    target="$skills_dir/${skill##*/}"
+    if [[ -L "$target" && $(readlink "$target") == "$skill" ]]; then
+        continue
+    fi
+    ln -sT "$skill" "$target"
+done

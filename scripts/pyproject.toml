@@ -9,6 +9,9 @@ dependencies = ["pyyaml>=6.0.2,<7"]
 package = false
 
 [dependency-groups]
+dev = [
+    "tomli>=2.5.0 ; python_full_version < '3.11'",
+]
 lint = [
     "ruff>=0.17.8",
     "shellcheck-py>=0.11.0.1",
