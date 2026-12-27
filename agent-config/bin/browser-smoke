@@ -25,7 +25,7 @@ cat > index.html << 'HTML'
 <title>Agent browser smoke</title>
 <link rel="icon" href="data:,">
 <style>body{font:20px sans-serif;margin:40px;background:#eef4ff}main{max-width:640px;padding:24px;background:white;border:2px solid #2459a9}button{font:inherit;padding:12px} @media(max-width:600px){body{margin:12px}main{background:#e0ffe8}}</style>
-<main><h1>Chromium inside the VM</h1><button onclick="document.querySelector('output').textContent='Clicked successfully'">Verify interaction</button><p><output>Waiting for click</output></p></main></html>
+<main><h1>Browser inside the VM</h1><button onclick="document.querySelector('output').textContent='Clicked successfully'">Verify interaction</button><p><output>Waiting for click</output></p></main></html>
 HTML
 # Bind an ephemeral port and write it only once the server is listening.
 python3 -u - "$output/port" << 'PY' &
@@ -68,4 +68,11 @@ lines=[s for s in Path('processes.txt').read_text().splitlines() if '/opt/harnes
 assert lines, 'No Chromium browser process found'
 assert all('--no-sandbox' not in s for s in lines), lines
 PY
+agent-browser -s="$session" close
+session="firefox-$$"
+agent-browser -s="$session" open "http://127.0.0.1:$port" --browser=firefox > firefox-open.txt
+agent-browser -s="$session" run-code 'async page => { await page.getByRole("button").click(); return [await page.evaluate(() => navigator.userAgent), await page.locator("output").textContent()]; }' --json > firefox-result.json
+grep -q "Firefox/" firefox-result.json
+grep -q "Clicked successfully" firefox-result.json
+firefox-esr --version
 echo "Browser smoke passed; screenshots and diagnostics: $output"

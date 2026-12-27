@@ -53,12 +53,17 @@ You are running inside a Lima VM, not on the host. The host filesystem is visibl
   Inspect the screenshot with your harness's image viewer before claiming visual
   verification. Also check `console` and `requests`. Close your session with
   `agent-browser -s=<unique-task-name> close` when finished.
+- Chromium is the default. For Firefox, use a separate session with
+  `agent-browser -s=<task>-ff open <url> --browser=firefox`.
+  For a temporary extension install in Firefox ESR, run
+  `MOZ_HEADLESS=1 pnpm dlx web-ext@10.10.0 run --firefox=/usr/bin/firefox-esr --source-dir=<extension-directory>`.
+  Check extension behavior separately from page automation.
 - Chromium runs headlessly inside the VM with its sandbox enabled. No desktop,
   T3 pairing, or host browser is required. Artifacts are written in the working
   directory; avoid committing browser state or screenshots unintentionally.
 - The shared CLI has pinned harness dependencies and browser binaries. Projects
   needing repeatable tests should pin their own `@playwright/test` and install
-  matching browsers with `pnpm exec playwright install chromium`; don't assume
+  matching browsers with `pnpm exec playwright install chromium firefox`; don't assume
   their version matches the harness browser cache.
 
 - Codex and just are available as commands in the VM shell.

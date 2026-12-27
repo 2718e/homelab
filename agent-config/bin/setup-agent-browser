@@ -6,6 +6,9 @@ export PLAYWRIGHT_SKIP_BROWSER_GC=1
 export NO_UPDATE_NOTIFIER=1
 install -d -m 0755 "$PLAYWRIGHT_BROWSERS_PATH"
 /opt/harness/node_modules/.bin/playwright-cli install-browser chromium --with-deps
+/opt/harness/node_modules/.bin/playwright-cli install-browser firefox --with-deps
+# Stock Firefox for temporary WebExtension installs with Mozilla web-ext.
+apt-get install -y --no-install-recommends firefox-esr
 # Users can execute the downloaded browsers, but only root updates this cache.
 chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"
 install -m 0755 "$(dirname "$0")/agent-browser" /usr/local/bin/agent-browser
