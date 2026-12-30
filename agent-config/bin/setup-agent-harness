@@ -21,5 +21,5 @@ for tool in codex ast-grep sg tree-sitter; do
     fi
 done
 
-# Install Chromium and its Linux dependencies for the standalone agent CLI.
+# Install Chromium, Firefox and their Linux dependencies for the standalone agent CLI.
 bash "$config_root/bin/setup-agent-browser"

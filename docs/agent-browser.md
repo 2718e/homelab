@@ -1,7 +1,7 @@
 # Browser capability for agents
 
 VM creation installs the pinned `@playwright/cli` harness dependency and its
-matching Chromium binaries, Linux libraries and fonts. `agent-browser` and
+matching Chromium and Firefox binaries, Linux libraries and fonts. `agent-browser` and
 `playwright-cli` are available in `/usr/local/bin`, including in non-login
 shells. The browser runs headlessly inside the guest with its sandbox enabled.
 No T3 session, MCP connection, host browser, desktop or display server is needed.
@@ -38,6 +38,30 @@ Artifacts and session metadata can appear under `.playwright` and
 they are intentional project artifacts. Use separate sessions for concurrent
 tasks and close only your own sessions.
 
+## Firefox and extensions
+
+Use a separate session for a Firefox page test. Chromium remains the default.
+
+```sh
+agent-browser -s=my-task-ff open http://127.0.0.1:5173 --browser=firefox
+agent-browser -s=my-task-ff snapshot
+agent-browser -s=my-task-ff close
+```
+
+For extension tests, provisioning also installs Debian Firefox ESR. Point
+Mozilla's `web-ext` at the directory containing the built `manifest.json`.
+From the project root, for example, run
+
+```sh
+MOZ_HEADLESS=1 pnpm dlx web-ext@10.10.0 run --firefox=/usr/bin/firefox-esr --source-dir=dist --start-url=http://127.0.0.1:5173
+```
+
+The first run needs network access to fetch the tool. Use `pnpm exec web-ext`
+instead if the project pins it. This launches a separate temporary profile.
+Check for an extension-specific effect, such as a request to a local test
+server, then stop the runner with Ctrl+C. A successful Playwright page test
+alone does not verify that the extension loaded or ran.
+
 ## Project tests
 
 The shared CLI provides interactive browser automation without adding a
@@ -46,14 +70,13 @@ should separately pin `@playwright/test`, keep their test configuration and
 baselines in the repository, and install their matching browsers:
 
 ```sh
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium firefox
 pnpm exec playwright test
 ```
 
 The wrapper's browser cache setting applies only to the CLI process and its
-children. Project commands use their own normal Playwright cache. Extra browser
-engines may require extra Linux dependencies. The shared setup only provisions
-Chromium.
+children. Project commands use their own normal Playwright cache. Include a
+Firefox project in the test configuration to exercise that browser.
 
 ## Applying to existing VMs
 
@@ -88,7 +111,8 @@ the wrapper environment initially unset.
 
 The test serves a local page, clicks a button, asserts desktop/mobile CSS,
 saves screenshots and diagnostics, and checks Chromium's launch arguments for
-sandbox use. Artifacts are copied to
+sandbox use. It also verifies the Firefox user agent and button interaction
+and checks that Firefox ESR reports its version. Artifacts are copied to
 `~/.local/state/agent-browser-smoke` in the outer VM. This validates the browser
 and harness installation, not the full outer VM's database, Docker, Tailscale
 or authentication provisioning. The separate existing `test-nested` Docker
