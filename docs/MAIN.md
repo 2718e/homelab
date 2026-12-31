@@ -36,6 +36,20 @@ wait. If boot times out, check `limactl list agentvm` before recreating the VM.
 If it is running, inspect `limactl shell agentvm -- cloud-init status --long`
 and `limactl shell agentvm -- sudo tail -100 /var/log/cloud-init-output.log`.
 
+## Guest memory
+
+The QEMU launcher used by `just setup`, `just start` and `just restart` enables
+virtio balloon free-page reporting for `agentvm`. Debian can return free pages
+to the Linux host automatically and reuse memory as demand grows, up to the
+configured 8 GiB. The guest's page cache can still hold memory, and several VMs
+can still exhaust the host's RAM if their workloads peak together.
+
+Run `just restart` on the host to enable this for an existing instance. To
+observe reclaim, compare the QEMU process's `Pss` in
+`/proc/<DriverPID>/smaps_rollup` before, during and after a memory-heavy guest
+workload. Get the PID with `limactl list --format '{{.DriverPID}}' agentvm`.
+Allow a few seconds after the workload exits for the guest to report free pages.
+
 ## Harness configuration and skills
 
 Guest setup builds **spud** (Skill Provisioner and UPdater) from the

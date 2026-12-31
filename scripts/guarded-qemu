@@ -2,4 +2,14 @@
 set -euo pipefail
 echo "$$" > "${AGENTVM_CGROUP:?}/cgroup.procs"
 grep -Fxq "0::${AGENTVM_CGROUP#/sys/fs/cgroup}" /proc/self/cgroup
+
+# Lima passes this name when booting agentvm. Its QEMU capability probes are unnamed.
+qemu_args=("$@")
+for ((i = 0; i + 1 < ${#qemu_args[@]}; i++)); do
+    if [[ ${qemu_args[i]} == -name && ${qemu_args[i + 1]} == lima-agentvm ]]; then
+        set -- "$@" -device virtio-balloon-pci,id=agentvm-balloon,free-page-reporting=on
+        break
+    fi
+done
+
 exec "${AGENTVM_QEMU:?}" "$@"

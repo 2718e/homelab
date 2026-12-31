@@ -8,6 +8,7 @@ base:
 
 vmType: qemu
 cpus: 4
+# Guest capacity. The guarded QEMU launcher lets Debian return free pages to the host.
 memory: 8GiB
 disk: 60GiB
 
